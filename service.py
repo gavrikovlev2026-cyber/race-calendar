@@ -11,21 +11,47 @@ from pathlib import Path
 import httpx
 
 from models import Race
-from providers import F1Provider, IcsProvider, JsonProvider, Provider  # noqa: F401
+from providers import F1Provider, IcsProvider, Provider
 
 DATA_DIR = Path(__file__).parent / "data"
 
-# Здесь подключаются серии: один источник = одна строка.
+# Открытые источники. Ссылки на ICS-ленты взяты с toomuchracing.com/calendar/
+# (публичные календари Google, обновляются организаторами серий).
 PROVIDERS: list[Provider] = [
     F1Provider(),
-    JsonProvider(DATA_DIR / "manual_races.json"),
-    # IcsProvider("wec", "WEC / Le Mans", "https://example.com/wec.ics"),
-    # IcsProvider("gtwc", "GT3", "https://example.com/gt3.ics"),
+    IcsProvider(
+        "wec", "WEC",
+        "https://calendar.google.com/calendar/ical/"
+        "61jccgg4rshh1temqk0dj4lens%40group.calendar.google.com/public/basic.ics",
+        skip=("[TEST]", "Prologue", "Test Day"),
+    ),
+    IcsProvider(
+        "imsa", "IMSA",
+        "https://calendar.google.com/calendar/ical/"
+        "njulhksvo83qeoruc3nhend9js%40group.calendar.google.com/public/basic.ics",
+        skip=("[TEST]", "Roar Before"),
+    ),
+    IcsProvider(
+        "gtwc_eu", "GTWC Europe",
+        "https://calendar.google.com/calendar/ical/"
+        "drne83rrmn7m9baje25qh2248s%40group.calendar.google.com/public/basic.ics",
+    ),
+    IcsProvider(
+        "gtwc_am", "GTWC America",
+        "https://www.google.com/calendar/ical/"
+        "1g47v5qu33g114060qa1ula9d0%40group.calendar.google.com/public/basic.ics",
+    ),
 ]
 
-_BASE = os.getenv("FLET_APP_STORAGE_CACHE") or os.getenv("FLET_APP_STORAGE_DATA") or tempfile.gettempdir()
+SOURCE_NAMES = ["F1 · Jolpica", "WEC", "IMSA", "GTWC Europe", "GTWC America"]
+
+_BASE = (os.getenv("FLET_APP_STORAGE_CACHE")
+         or os.getenv("FLET_APP_STORAGE_DATA")
+         or tempfile.gettempdir())
 CACHE_DIR = Path(_BASE) / "race_calendar"
 CACHE_TTL = 12 * 3600  # секунд; у Jolpica лимит 4 запроса/с и 500/час
+
+_HEADERS = {"User-Agent": "RaceCalendar/0.2 (+https://github.com/gavrikovlev2026-cyber/race-calendar)"}
 
 
 def _read_cache(path: Path, *, fresh_only: bool) -> list[Race] | None:
@@ -64,13 +90,18 @@ async def _load_one(p: Provider, year: int, client: httpx.AsyncClient, force: bo
 
 async def load_year(year: int, force: bool = False) -> tuple[list[Race], list[str]]:
     """Все гонки года из всех источников и список сообщений об ошибках."""
-    async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
-        results = await asyncio.gather(*(_load_one(p, year, client, force) for p in PROVIDERS))
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                 headers=_HEADERS) as client:
+        results = await asyncio.gather(
+            *(_load_one(p, year, client, force) for p in PROVIDERS))
     races = sorted((r for rs, _ in results for r in rs), key=lambda r: r.start)
     return races, [err for _, err in results if err]
 
 
 def in_month(race: Race, year: int, month: int) -> bool:
-    """Этап (или его часть) попадает в месяц по местному времени."""
-    start, end = race.start.astimezone(), (race.end or race.start).astimezone()
+    """Этап (или его часть) попадает в месяц."""
+    if race.all_day:
+        start, end = race.start.date(), race.finish.date()
+    else:
+        start, end = race.start.astimezone().date(), race.finish.astimezone().date()
     return (start.year, start.month) <= (year, month) <= (end.year, end.month)
