@@ -1,6 +1,6 @@
 [project]
 name = "race-calendar"
-version = "0.2.0"
+version = "0.3.0"
 description = "Календарь гонок: F1, WEC, IMSA, GT World Challenge и другие серии"
 requires-python = ">=3.12"
 dependencies = [

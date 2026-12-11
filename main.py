@@ -8,6 +8,12 @@ import flet as ft
 
 from countries import flag
 from export import share_ics
+from forecast import (
+    FORECAST_DISCLAIMER,
+    FORECAST_UPDATED,
+    FORECAST_WINDOW,
+    FORECASTS,
+)
 from models import Race
 from regulations import load_regulations
 from service import SOURCE_NAMES, in_month, load_year
@@ -19,39 +25,39 @@ MONTHS_GEN = ["января", "февраля", "марта", "апреля", "�
 MONTHS_SHORT = ["янв", "фев", "мар", "апр", "мая", "июн",
                 "июл", "авг", "сен", "окт", "ноя", "дек"]
 WEEKDAYS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
-BG = "#07090D"
-SURFACE = "#10141B"
-SURFACE_2 = "#171D27"
-SURFACE_3 = "#1D2531"
-BORDER = "#232B38"
-TEXT = "#F5F7FA"
-MUTED = "#8B95A7"
-DIM = "#5E6878"
-ACCENT = "#FF5A1F"
-AMBER = "#FFB020"
-GREEN = "#35D49A"
+BG = "#080C0B"
+SURFACE = "#101816"
+SURFACE_2 = "#16211E"
+SURFACE_3 = "#1E2C27"
+BORDER = "#26352F"
+TEXT = "#F2F4EC"
+MUTED = "#9BAA9F"
+DIM = "#6B7B71"
+ACCENT = "#C9F24D"   # кислотный лайм
+AMBER = "#FF9E7A"    # тёплый коралл
+GREEN = "#4FE0A6"    # мягкий ментол
 
 SERIES_COLORS = {
-    "F1": "#FF4D3D",
-    "WEC": "#3B9EFF",
-    "WEC / Le Mans": "#3B9EFF",
-    "IMSA": "#FFB020",
-    "GTWC Europe": "#A77BFF",
-    "GTWC America": "#2ED3A0",
-    "GT3": "#FFD166",
+    "F1": "#FF7A66",
+    "WEC": "#53D6B0",
+    "WEC / Le Mans": "#53D6B0",
+    "IMSA": "#F2C14E",
+    "GTWC Europe": "#B9A3FF",
+    "GTWC America": "#5CC9C2",
+    "GT3": "#E3D577",
 }
 SERIES_GRADIENTS = {
-    "F1": ("#FF4D3D", "#8E1710"),
-    "WEC": ("#2F8CFF", "#0C3478"),
-    "IMSA": ("#FFB020", "#7A3E00"),
-    "GTWC Europe": ("#8B5CF6", "#33186F"),
-    "GTWC America": ("#22C58B", "#07563C"),
-    "GT3": ("#FFD166", "#7A4B00"),
+    "F1": ("#FF7A66", "#6B2A24"),
+    "WEC": ("#53D6B0", "#124C3E"),
+    "IMSA": ("#F2C14E", "#6A4A12"),
+    "GTWC Europe": ("#B9A3FF", "#3A2E66"),
+    "GTWC America": ("#5CC9C2", "#124B48"),
+    "GT3": ("#E3D577", "#554B1A"),
 }
-FALLBACK_COLORS = ["#35D49A", "#FF7A59", "#66A3FF", "#F472B6"]
-FALLBACK_GRADIENTS = [("#2ED3A0", "#07563C"), ("#FF7A59", "#7A2312")]
+FALLBACK_COLORS = ["#53D6B0", "#FF9E7A", "#B9A3FF", "#F2C14E"]
+FALLBACK_GRADIENTS = [("#5CC9C2", "#124B48"), ("#FF9E7A", "#6B2A24")]
 
 
 def _w(opacity: float, color) -> str:
@@ -152,19 +158,19 @@ def countdown_parts(target: datetime) -> list[str]:
 def build_theme() -> ft.Theme:
     scheme = ft.ColorScheme(
         primary=ACCENT,
-        on_primary="#FFFFFF",
+        on_primary="#0A0C0B",
         secondary=AMBER,
-        on_secondary="#1A1204",
+        on_secondary="#241410",
         surface=SURFACE,
         on_surface=TEXT,
         on_surface_variant=MUTED,
         outline=BORDER,
-        outline_variant="#1A212B",
+        outline_variant="#1C2723",
         surface_container=SURFACE,
         surface_container_high=SURFACE_2,
         surface_container_highest=SURFACE_3,
-        error="#FF6B6B",
-        on_error="#2A0808",
+        error="#FF7A66",
+        on_error="#2A1210",
     )
     return ft.Theme(
         color_scheme=scheme,
@@ -221,7 +227,7 @@ class RaceCalendarApp:
             gradient=ft.LinearGradient(
                 colors=[ACCENT, AMBER],
                 begin=ft.Alignment.TOP_LEFT, end=ft.Alignment.BOTTOM_RIGHT),
-            content=ft.Icon(ft.Icons.SPORTS_MOTORSPORTS, size=22, color="#0A0C10"),
+            content=ft.Icon(ft.Icons.SPORTS_MOTORSPORTS, size=22, color="#0A0C0B"),
         )
         header = ft.Container(
             padding=ft.Padding.only(left=18, right=8, top=12, bottom=8),
@@ -338,7 +344,31 @@ class RaceCalendarApp:
                 content=self.rules_list),
         ])
 
-        self.views = [self.cal_view, self.fav_view, self.rules_view]
+        # --- прогноз на ближайшие этапы ----------------------------------
+        self.forecast_list = ft.Column(
+            expand=True, spacing=10, scroll=ft.ScrollMode.AUTO)
+        forecast_header = ft.Container(
+            padding=ft.Padding.only(left=18, right=18, top=4, bottom=8),
+            content=ft.Column(spacing=1, controls=[
+                ft.Row(spacing=8, controls=[
+                    ft.Icon(ft.Icons.INSIGHTS, size=20, color=ACCENT),
+                    ft.Text("Прогноз", size=28, weight=ft.FontWeight.W_800,
+                            color=TEXT),
+                ]),
+                ft.Text(f"Гонки {FORECAST_WINDOW} · {FORECAST_UPDATED}",
+                        size=11, color=MUTED),
+            ]),
+        )
+        self.forecast_view = ft.Column(expand=True, spacing=0, controls=[
+            forecast_header,
+            ft.Container(
+                expand=True,
+                padding=ft.Padding.only(left=16, right=16, top=4, bottom=24),
+                content=self.forecast_list),
+        ])
+
+        self.views = [self.cal_view, self.fav_view, self.rules_view,
+                      self.forecast_view]
         self.content = ft.Container(expand=True, content=self.cal_view)
 
         self.nav = ft.NavigationBar(
@@ -366,6 +396,9 @@ class RaceCalendarApp:
             ft.NavigationBarDestination(
                 icon=ft.Icons.MENU_BOOK, selected_icon=ft.Icons.MENU_BOOK,
                 label="Регламент"),
+            ft.NavigationBarDestination(
+                icon=ft.Icons.INSIGHTS, selected_icon=ft.Icons.INSIGHTS,
+                label="Прогноз"),
         ]
 
     def _update_nav(self):
@@ -547,7 +580,7 @@ class RaceCalendarApp:
         self._go_tab(int(e.control.selected_index))
 
     def _go_tab(self, index: int):
-        self.tab = max(0, min(index, 2))
+        self.tab = max(0, min(index, 3))
         self.nav.selected_index = self.tab
         self.content.content = self.views[self.tab]
         self._update_header_actions()
@@ -555,12 +588,14 @@ class RaceCalendarApp:
             self._render_calendar()
         elif self.tab == 1:
             self._render_favorites()
-        else:
+        elif self.tab == 2:
             self._render_rules()
+        else:
+            self._render_forecast()
         self.page.update()
 
     def _update_header_actions(self):
-        self.share_btn.visible = self.tab != 2
+        self.share_btn.visible = self.tab in (0, 1)
         self.share_btn.tooltip = ("Поделиться избранным (.ics)" if self.tab == 1
                                   else "Поделиться месяцем (.ics)")
 
@@ -588,6 +623,7 @@ class RaceCalendarApp:
         self._render_calendar()
         self._render_favorites()
         self._render_rules()
+        self._render_forecast()
         self._update_nav()
         self._update_header_actions()
 
@@ -678,6 +714,96 @@ class RaceCalendarApp:
         self._render_rules()
         self.page.update()
 
+    # --------------------------------------------------------------- прогноз
+    def _render_forecast(self):
+        controls: list[ft.Control] = [
+            self._forecast_card(item) for item in FORECASTS
+        ]
+        controls.append(ft.Container(
+            padding=ft.Padding.symmetric(horizontal=2, vertical=2),
+            content=ft.Text(FORECAST_DISCLAIMER, size=9.5, color=DIM),
+        ))
+        controls.append(ft.Container(
+            bgcolor=SURFACE, border=ft.Border.all(1, BORDER),
+            border_radius=18, padding=13,
+            content=ft.Column(spacing=4, controls=[
+                ft.Text("На чём основан прогноз", size=11,
+                        weight=ft.FontWeight.W_600, color=MUTED),
+                ft.Text(
+                    "Календарь и составы F1 2027, календарь WEC 2027, "
+                    "омологации GT3 и изменения регламента. "
+                    "Точные BoP и финальные составы появятся ближе к этапам.",
+                    size=9.5, color=DIM),
+            ]),
+        ))
+        self.forecast_list.controls = controls
+
+    def _forecast_card(self, item: dict) -> ft.Control:
+        d = item["date"]
+        color = color_for(item["series"])
+        confidence = item["confidence"]
+        conf_color = GREEN if confidence == "средняя" else AMBER
+        return ft.Container(
+            bgcolor=SURFACE, border=ft.Border.all(1, BORDER),
+            border_radius=18, padding=14,
+            content=ft.Column(spacing=9, controls=[
+                ft.Row(spacing=12,
+                       vertical_alignment=ft.CrossAxisAlignment.START,
+                       controls=[
+                    ft.Column(width=42, spacing=0,
+                              horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                              controls=[
+                        ft.Text(str(d.day), size=22,
+                                weight=ft.FontWeight.W_800, color=TEXT),
+                        ft.Text(MONTHS_SHORT[d.month - 1], size=9, color=MUTED),
+                        ft.Text(WEEKDAYS[d.weekday()], size=9, color=DIM),
+                    ]),
+                    ft.Container(width=3, height=56, bgcolor=color,
+                                 border_radius=3),
+                    ft.Column(expand=True, spacing=5, controls=[
+                        ft.Row(spacing=6, controls=[
+                            self._badge(item["series"], color),
+                            ft.Container(
+                                bgcolor=_w(0.14, ACCENT), border_radius=6,
+                                padding=ft.Padding.symmetric(
+                                    horizontal=6, vertical=2),
+                                content=ft.Text(
+                                    "ПРОГНОЗ", size=8.5,
+                                    weight=ft.FontWeight.W_700, color=ACCENT)),
+                        ]),
+                        ft.Text(item["name"], size=13.5,
+                                weight=ft.FontWeight.W_700, color=TEXT,
+                                max_lines=2),
+                        ft.Row(spacing=4, controls=[
+                            ft.Icon(ft.Icons.PLACE, size=11, color=MUTED),
+                            ft.Text(item["circuit"], size=10, color=MUTED,
+                                    max_lines=1, expand=True),
+                        ]),
+                    ]),
+                ]),
+                ft.Container(
+                    bgcolor=SURFACE_2, border_radius=12, padding=10,
+                    content=ft.Column(spacing=6, controls=[
+                        ft.Row(spacing=6, controls=[
+                            ft.Icon(ft.Icons.TRENDING_UP, size=13, color=AMBER),
+                            ft.Text("Фаворит", size=9, color=MUTED),
+                            ft.Text(item["favorite"], size=10.5,
+                                    weight=ft.FontWeight.W_700,
+                                    color=TEXT, expand=True),
+                        ]),
+                        ft.Text(item["intrigue"], size=10.5, color=MUTED),
+                        ft.Container(
+                            bgcolor=_w(0.15, conf_color), border_radius=99,
+                            padding=ft.Padding.symmetric(
+                                horizontal=8, vertical=3),
+                            content=ft.Text(
+                                f"Уверенность: {confidence}", size=9,
+                                weight=ft.FontWeight.W_600, color=conf_color)),
+                    ]),
+                ),
+            ]),
+        )
+
     # --------------------------------------------------------------- элементы
     def _pill(self, label: str, selected: bool, on_click, accent: str = ACCENT):
         return ft.Container(
@@ -688,7 +814,7 @@ class RaceCalendarApp:
             on_click=on_click,
             content=ft.Text(
                 label, size=10.5, weight=ft.FontWeight.W_600,
-                color="#0A0C10" if selected else TEXT),
+                color="#0A0C0B" if selected else TEXT),
         )
 
     def _filters(self, races: list[Race]) -> list[ft.Control]:
@@ -894,7 +1020,7 @@ class RaceCalendarApp:
 
     def _notice(self, errors: list[str]) -> ft.Control:
         return ft.Container(
-            bgcolor="#24170F", border=ft.Border.all(1, "#57301C"),
+            bgcolor="#221A15", border=ft.Border.all(1, "#5A3C2E"),
             border_radius=16, padding=12,
             content=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
                            controls=[
@@ -1054,7 +1180,7 @@ class RaceCalendarApp:
                             content=ft.Text("В календарь", size=11),
                             icon=ft.Icons.EVENT,
                             on_click=add_to_calendar,
-                            style=ft.ButtonStyle(bgcolor=ACCENT, color="#0A0C10")),
+                            style=ft.ButtonStyle(bgcolor=ACCENT, color="#0A0C0B")),
                         ft.OutlinedButton(
                             content=ft.Text("Поделиться", size=11),
                             icon=ft.Icons.SHARE,
